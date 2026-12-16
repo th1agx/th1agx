@@ -1,9 +1,9 @@
 name: Generate Snake & Stats
 
 on:
-  # a cada 12 horas
+  # a cada 3 horas, 30 min depois do Corp sync do work-mirror
   schedule:
-    - cron: "0 */12 * * *"
+    - cron: "30 */3 * * *"
   # manual pela aba Actions
   workflow_dispatch:
   # a cada push na main
