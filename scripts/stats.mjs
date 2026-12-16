@@ -12,6 +12,7 @@ const query = `query($login:String!){
     followers{totalCount}
     contributionsCollection{
       totalCommitContributions
+      restrictedContributionsCount
       contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } }
     }
     repositories(ownerAffiliations:OWNER,isFork:false,first:100,privacy:PUBLIC){
@@ -44,14 +45,27 @@ for (let i = days.length - 1; i >= 0; i--) {
   else break;
 }
 
-// linguagens por bytes
-const langs = {};
+// linguagens: média ponderada por commits
+//  - repos públicos: proporção por bytes, com peso = commits públicos no ano
+//  - ERP da empresa (privado, fora deste GitHub): proporção fixa abaixo,
+//    com peso = contribuições privadas no ano (repo work-mirror)
+const ERP_LANGS = { PHP: { share: 0.9, color: "#4F5D95" }, JavaScript: { share: 0.1, color: "#f1e05a" } };
+const pubBytes = {};
 for (const r of u.repositories.nodes)
   for (const e of r.languages.edges) {
     const k = e.node.name;
-    langs[k] ??= { size: 0, color: e.node.color || "#888" };
-    langs[k].size += e.size;
+    pubBytes[k] ??= { size: 0, color: e.node.color || "#888" };
+    pubBytes[k].size += e.size;
   }
+const pubTotal = Object.values(pubBytes).reduce((s, l) => s + l.size, 0) || 1;
+const pubCommits = u.contributionsCollection.totalCommitContributions;
+const erpCommits = u.contributionsCollection.restrictedContributionsCount;
+const langs = {};
+for (const [k, l] of Object.entries(pubBytes)) langs[k] = { size: (l.size / pubTotal) * pubCommits, color: l.color };
+for (const [k, l] of Object.entries(ERP_LANGS)) {
+  langs[k] ??= { size: 0, color: l.color };
+  langs[k].size += l.share * erpCommits;
+}
 const langTotal = Object.values(langs).reduce((s, l) => s + l.size, 0) || 1;
 const topLangs = Object.entries(langs).sort((a, b) => b[1].size - a[1].size).slice(0, 6)
   .map(([name, l]) => ({ name, color: l.color, pct: (l.size / langTotal) * 100 }));
